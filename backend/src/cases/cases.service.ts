@@ -187,6 +187,28 @@ export class CasesService {
   }
 
   /**
+   * Lista docentes supervisores, directores y pasantes activos disponibles para asignación
+   */
+  async getAssignableUsers() {
+    return this.prisma.user.findMany({
+      where: {
+        isActive: true,
+        role: {
+          in: [Role.DIRECTOR, Role.DOCENTE_SUPERVISOR, Role.PASANTE],
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        areaAsignada: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  /**
    * Obtener detalle completo de un expediente verificando permisos
    */
   async findOne(id: string, user: AuthUser) {
@@ -197,7 +219,6 @@ export class CasesService {
         docenteSupervisor: { select: { id: true, name: true, email: true } },
         pasante: { select: { id: true, name: true, email: true } },
         documentos: {
-          where: { status: 'active' },
           select: {
             id: true,
             originalName: true,

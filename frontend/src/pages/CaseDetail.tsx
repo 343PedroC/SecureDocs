@@ -111,7 +111,7 @@ export function CaseDetail() {
 
   const loadAssignableUsers = async () => {
     try {
-      const res = await api.get('/users')
+      const res = await casesAPI.getAssignableUsers()
       setAvailableUsers(res.data)
     } catch {
       // ignore
@@ -325,8 +325,8 @@ export function CaseDetail() {
   }
 
   const isArchived = expediente.estado === 'ARCHIVADO'
-  const isDocenteOrDirector = user?.role === 'DOCENTE_SUPERVISOR' || user?.role === 'DIRECTOR' || user?.role === 'admin'
-  const isDirector = user?.role === 'DIRECTOR' || user?.role === 'admin'
+  const isDocenteOrDirector = user?.role === 'DOCENTE_SUPERVISOR' || user?.role === 'DIRECTOR'
+  const isDirector = user?.role === 'DIRECTOR'
 
   return (
     <div className="space-y-6">

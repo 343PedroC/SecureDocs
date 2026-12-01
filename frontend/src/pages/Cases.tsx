@@ -144,8 +144,7 @@ export function Cases() {
     user?.role === 'DIRECTOR' ||
     user?.role === 'DOCENTE_SUPERVISOR' ||
     user?.role === 'ADMINISTRATIVO' ||
-    user?.role === 'PASANTE' ||
-    user?.role === 'admin'
+    user?.role === 'PASANTE'
 
   return (
     <div className="space-y-6">

@@ -7,8 +7,6 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateClienteDto } from './dto/create-cliente.dto';
-import { CreateTurnoDto } from './dto/create-turno.dto';
-import { EstadoTurno } from '@prisma/client';
 
 @Injectable()
 export class AdmissionsService {
@@ -46,7 +44,7 @@ export class AdmissionsService {
   /**
    * Registra un cliente garantizando consentimiento previo de Hábeas Data (RF-01, RF-02)
    */
-  async createClient(dto: CreateClienteDto, userId?: string, ip?: string) {
+  async createClient(dto: CreateClienteDto) {
     if (!dto.consentimientoHabeasData) {
       throw new BadRequestException(
         'El consentimiento de Hábeas Data (Ley 1581) es un requisito obligatorio previo a la captura de datos.',
@@ -75,7 +73,8 @@ export class AdmissionsService {
 
     return {
       cliente,
-      esAdmisible: dto.estrato <= 3 || dto.declaracionIndefension || dto.esVictimaViolencia,
+      esAdmisible:
+        dto.estrato <= 3 || dto.declaracionIndefension || dto.esVictimaViolencia,
       mensaje:
         dto.estrato <= 3 || dto.declaracionIndefension || dto.esVictimaViolencia
           ? 'Usuario admisible para el Consultorio Jurídico (Ley 2113 de 2021)'
@@ -120,100 +119,10 @@ export class AdmissionsService {
             fechaApertura: true,
           },
         },
-        turnos: {
-          orderBy: { fecha: 'desc' },
-          take: 5,
-        },
       },
     });
 
     if (!cliente) throw new NotFoundException('Cliente no encontrado');
     return cliente;
-  }
-
-  /**
-   * Genera turno consecutivo diario de atención (RF-01)
-   */
-  async createTurno(dto: CreateTurnoDto, userId?: string) {
-    const cliente = await this.prisma.cliente.findUnique({
-      where: { id: dto.clienteId },
-    });
-    if (!cliente) throw new NotFoundException('Cliente no encontrado');
-
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
-
-    const manana = new Date(hoy);
-    manana.setDate(manana.getDate() + 1);
-
-    const ultimoTurno = await this.prisma.turnoAtencion.findFirst({
-      where: {
-        fecha: {
-          gte: hoy,
-          lt: manana,
-        },
-      },
-      orderBy: { numeroTurno: 'desc' },
-    });
-
-    const numeroTurno = (ultimoTurno?.numeroTurno ?? 0) + 1;
-
-    return this.prisma.turnoAtencion.create({
-      data: {
-        numeroTurno,
-        clienteId: dto.clienteId,
-        observaciones: dto.observaciones,
-        atendidoPorId: userId,
-      },
-      include: {
-        cliente: true,
-      },
-    });
-  }
-
-  /**
-   * Listar turnos de la jornada actual
-   */
-  async getTodayTurnos() {
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
-
-    const manana = new Date(hoy);
-    manana.setDate(manana.getDate() + 1);
-
-    return this.prisma.turnoAtencion.findMany({
-      where: {
-        fecha: {
-          gte: hoy,
-          lt: manana,
-        },
-      },
-      include: {
-        cliente: true,
-        atendidoPor: {
-          select: { id: true, name: true, role: true },
-        },
-      },
-      orderBy: { numeroTurno: 'asc' },
-    });
-  }
-
-  /**
-   * Cambiar estado de turno (ej: pasar de EN_ESPERA a ATENDIENDO o FINALIZADO)
-   */
-  async updateTurnoStatus(id: string, estado: EstadoTurno, userId?: string) {
-    const turno = await this.prisma.turnoAtencion.findUnique({ where: { id } });
-    if (!turno) throw new NotFoundException('Turno no encontrado');
-
-    return this.prisma.turnoAtencion.update({
-      where: { id },
-      data: {
-        estado,
-        atendidoPorId: userId ?? turno.atendidoPorId,
-      },
-      include: {
-        cliente: true,
-      },
-    });
   }
 }

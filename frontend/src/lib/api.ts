@@ -60,7 +60,6 @@ export type TipoDocumental =
   | 'ACTA_CONCILIACION'
   | 'SENTENCIA'
   | 'OTRO'
-export type EstadoTurno = 'EN_ESPERA' | 'ATENDIENDO' | 'FINALIZADO' | 'CANCELADO'
 
 export interface Cliente {
   id: string
@@ -89,17 +88,6 @@ export interface ExpedienteSummary {
   tipoCaso: string
   estado: EstadoExpediente
   fechaApertura: string
-}
-
-export interface TurnoAtencion {
-  id: string
-  numeroTurno: number
-  fecha: string
-  estado: EstadoTurno
-  clienteId: string
-  cliente: Cliente
-  observaciones?: string
-  atendidoPor?: { id: string; name: string; role: Role }
 }
 
 export interface DocumentItem {
@@ -201,17 +189,29 @@ export interface AlertaTermino {
   docenteSupervisor?: { id: string; name: string }
 }
 
+export interface AssignableUser {
+  id: string
+  name: string
+  email: string
+  role: Role
+  areaAsignada?: AreaJuridica | null
+}
+
 // ==========================================
 // CLIENTES DE API
 // ==========================================
 
 export const admissionsAPI = {
-  createClient: (data: any) => api.post<{ cliente: Cliente; esAdmisible: boolean; mensaje: string }>('/admissions/clients', data),
-  searchClients: (q?: string) => api.get<Cliente[]>(`/admissions/clients${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  createClient: (data: any) =>
+    api.post<{ cliente: Cliente; esAdmisible: boolean; mensaje: string }>(
+      '/admissions/clients',
+      data,
+    ),
+  searchClients: (q?: string) =>
+    api.get<Cliente[]>(
+      `/admissions/clients${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+    ),
   getClientById: (id: string) => api.get<Cliente>(`/admissions/clients/${id}`),
-  createTurno: (data: { clienteId: string; observaciones?: string }) => api.post<TurnoAtencion>('/admissions/turnos', data),
-  getTodayTurnos: () => api.get<TurnoAtencion[]>('/admissions/turnos/today'),
-  updateTurnoStatus: (id: string, estado: EstadoTurno) => api.patch<TurnoAtencion>(`/admissions/turnos/${id}/status`, { estado }),
 }
 
 export const casesAPI = {
@@ -224,6 +224,7 @@ export const casesAPI = {
     return api.get<Expediente[]>(`/cases${qs ? `?${qs}` : ''}`)
   },
   getCase: (id: string) => api.get<Expediente>(`/cases/${id}`),
+  getAssignableUsers: () => api.get<AssignableUser[]>('/cases/assignable-users'),
   createCase: (data: any) => api.post<Expediente>('/cases', data),
   assignCase: (id: string, data: { docenteSupervisorId?: string; pasanteId?: string }) =>
     api.patch<Expediente>(`/cases/${id}/assign`, data),
@@ -260,32 +261,4 @@ export const proceedingsAPI = {
   getByExpediente: (expedienteId: string) => api.get<ActuacionProcesal[]>(`/proceedings/expediente/${expedienteId}`),
   getAlerts: () => api.get<AlertaTermino[]>('/proceedings/alerts'),
   completeTerm: (id: string) => api.patch(`/proceedings/${id}/complete`),
-}
-
-// ==========================================
-// DOCUMENTOS CIFRADOS (EXISTENTE AMPLIADO)
-// ==========================================
-
-export interface EncryptedVersion {
-  id: string
-  versionNumber: number
-  originalName: string
-  mimeType: string
-  size: number
-  sha256: string
-  createdAt: string
-  encryptionIv: string
-  encryptionAuthTag: string
-  storageKey: string
-}
-
-export const documentVersionAPI = {
-  getVersions: (documentId: string) =>
-    api.get<EncryptedVersion[]>(`/documents/${documentId}/versions`),
-  downloadVersion: (documentId: string, versionId: string) =>
-    api.get(`/documents/${documentId}/versions/${versionId}/download`, {
-      responseType: 'blob',
-    }),
-  getVersionMetadata: (documentId: string) =>
-    api.get<EncryptedVersion[]>(`/documents/${documentId}/versions`),
 }

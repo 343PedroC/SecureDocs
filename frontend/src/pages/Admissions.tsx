@@ -3,14 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import {
   UserPlus,
   Users,
-  Clock,
   ShieldCheck,
   CheckCircle,
   AlertTriangle,
   FolderPlus,
   Search,
 } from 'lucide-react'
-import { admissionsAPI, type Cliente, type TurnoAtencion } from '../lib/api'
+import { admissionsAPI, type Cliente } from '../lib/api'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
@@ -18,7 +17,7 @@ import { Alert } from '../components/ui/Alert'
 
 export function Admissions() {
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState<'registro' | 'turnos' | 'directorio'>('registro')
+  const [activeTab, setActiveTab] = useState<'registro' | 'directorio'>('registro')
 
   // Formulario de Cliente
   const [formData, setFormData] = useState({
@@ -40,10 +39,6 @@ export function Admissions() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [lastCreatedClient, setLastCreatedClient] = useState<Cliente | null>(null)
-
-  // Turnos
-  const [turnos, setTurnos] = useState<TurnoAtencion[]>([])
-  const [turnosLoading, setTurnosLoading] = useState(false)
 
   // Directorio
   const [searchQuery, setSearchQuery] = useState('')
@@ -74,18 +69,6 @@ export function Admissions() {
   const liveScore = calculateLiveVulnerability()
   const esAdmisible = formData.estrato <= 3 || formData.declaracionIndefension || formData.esVictimaViolencia
 
-  const loadTurnos = async () => {
-    try {
-      setTurnosLoading(true)
-      const res = await admissionsAPI.getTodayTurnos()
-      setTurnos(res.data)
-    } catch {
-      // ignore
-    } finally {
-      setTurnosLoading(false)
-    }
-  }
-
   const loadClients = async (query = '') => {
     try {
       setClientsLoading(true)
@@ -99,7 +82,6 @@ export function Admissions() {
   }
 
   useEffect(() => {
-    if (activeTab === 'turnos') loadTurnos()
     if (activeTab === 'directorio') loadClients(searchQuery)
   }, [activeTab])
 
@@ -128,32 +110,13 @@ export function Admissions() {
     }
   }
 
-  const handleCreateTurnoForClient = async (clienteId: string) => {
-    try {
-      await admissionsAPI.createTurno({ clienteId })
-      setActiveTab('turnos')
-      loadTurnos()
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Error al generar turno')
-    }
-  }
-
-  const handleUpdateTurno = async (id: string, nuevoEstado: any) => {
-    try {
-      await admissionsAPI.updateTurnoStatus(id, nuevoEstado)
-      loadTurnos()
-    } catch {
-      // ignore
-    }
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Admisión y Recepción</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Admisión y Caracterización</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Gestión de turnos, consentimiento informado Hábeas Data (Ley 1581) y evaluación socioeconómica (Ley 2113).
+            Registro de solicitantes, consentimiento informado Hábeas Data (Ley 1581) y evaluación socioeconómica (Ley 2113).
           </p>
         </div>
 
@@ -167,15 +130,6 @@ export function Admissions() {
           >
             <UserPlus className="h-3.5 w-3.5" />
             Nueva Admisión
-          </button>
-          <button
-            onClick={() => setActiveTab('turnos')}
-            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              activeTab === 'turnos' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            <Clock className="h-3.5 w-3.5" />
-            Turnos de Hoy ({turnos.length})
           </button>
           <button
             onClick={() => setActiveTab('directorio')}
@@ -209,18 +163,9 @@ export function Admissions() {
                   <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-emerald-200/60">
                     <Button
                       size="sm"
-                      onClick={() => handleCreateTurnoForClient(lastCreatedClient.id)}
-                      className="bg-emerald-700 hover:bg-emerald-800 text-white"
-                    >
-                      <Clock className="h-4 w-4 mr-1" />
-                      Asignar Turno de Atención
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
                       onClick={() => navigate(`/cases?newClient=${lastCreatedClient.id}`)}
                     >
-                      <FolderPlus className="h-4 w-4 mr-1 text-indigo-600" />
+                      <FolderPlus className="h-4 w-4 mr-1" />
                       Aperturar Expediente Directo
                     </Button>
                   </div>
@@ -447,66 +392,7 @@ export function Admissions() {
         </div>
       )}
 
-      {/* TAB 2: TURNOS DE HOY */}
-      {activeTab === 'turnos' && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-semibold text-gray-900 flex items-center gap-2">
-              <Clock className="h-5 w-5 text-indigo-600" />
-              Cola de Atención - Jornada Actual
-            </h2>
-            <Button size="sm" variant="secondary" onClick={loadTurnos} disabled={turnosLoading}>
-              Actualizar
-            </Button>
-          </div>
-
-          {turnosLoading ? (
-            <p className="text-sm text-gray-500 py-6 text-center">Cargando turnos...</p>
-          ) : turnos.length === 0 ? (
-            <div className="py-12 text-center text-gray-400">
-              <Clock className="h-10 w-10 mx-auto mb-2 opacity-50" />
-              <p className="text-sm">No hay turnos registrados en la jornada de hoy.</p>
-            </div>
-          ) : (
-            <div className="divide-y divide-gray-100">
-              {turnos.map((t) => (
-                <div key={t.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-4">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 font-bold text-indigo-700 text-sm border border-indigo-200">
-                      #{t.numeroTurno}
-                    </span>
-                    <div>
-                      <p className="text-sm font-semibold text-gray-900">{t.cliente.nombreCompleto}</p>
-                      <p className="text-xs text-gray-500">
-                        Doc: {t.cliente.tipoDocumento} {t.cliente.numeroDocumento} • Tel: {t.cliente.telefono || '—'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <Badge variant={t.estado === 'FINALIZADO' ? 'green' : t.estado === 'ATENDIENDO' ? 'blue' : 'yellow'}>
-                      {t.estado}
-                    </Badge>
-
-                    {t.estado === 'EN_ESPERA' && (
-                      <Button size="sm" onClick={() => handleUpdateTurno(t.id, 'ATENDIENDO')}>
-                        Llamar
-                      </Button>
-                    )}
-                    {t.estado === 'ATENDIENDO' && (
-                      <Button size="sm" variant="secondary" onClick={() => handleUpdateTurno(t.id, 'FINALIZADO')}>
-                        Finalizar
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 3: DIRECTORIO DE CLIENTES */}
+      {/* TAB 2: DIRECTORIO DE CLIENTES */}
       {activeTab === 'directorio' && (
         <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm space-y-4">
           <div className="flex items-center gap-3">
@@ -558,15 +444,7 @@ export function Admissions() {
                           {c.indiceVulnerabilidad ? `${Math.round(c.indiceVulnerabilidad * 100)}%` : '—'}
                         </Badge>
                       </td>
-                      <td className="py-3 px-3 text-right space-x-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => handleCreateTurnoForClient(c.id)}
-                        >
-                          <Clock className="h-3.5 w-3.5 mr-1" />
-                          Turno
-                        </Button>
+                      <td className="py-3 px-3 text-right">
                         <Button
                           size="sm"
                           onClick={() => navigate(`/cases?newClient=${c.id}`)}

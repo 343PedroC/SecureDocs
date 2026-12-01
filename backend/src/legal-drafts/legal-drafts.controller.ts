@@ -39,7 +39,7 @@ export class LegalDraftsController {
   constructor(private drafts: LegalDraftsService) {}
 
   @Post()
-  @Roles(Role.PASANTE, Role.DOCENTE_SUPERVISOR, Role.DIRECTOR, Role.admin)
+  @Roles(Role.PASANTE, Role.DOCENTE_SUPERVISOR, Role.DIRECTOR)
   @ApiOperation({ summary: 'Elaborar nuevo escrito procesal en estado BORRADOR (RF-08)' })
   create(
     @Body() dto: CreateEscritoDto,
@@ -50,7 +50,7 @@ export class LegalDraftsController {
   }
 
   @Patch(':id')
-  @Roles(Role.PASANTE, Role.DOCENTE_SUPERVISOR, Role.DIRECTOR, Role.admin)
+  @Roles(Role.PASANTE, Role.DOCENTE_SUPERVISOR, Role.DIRECTOR)
   @ApiOperation({ summary: 'Actualizar escrito procesal (solo si está en BORRADOR o RECHAZADO)' })
   update(
     @Param('id') id: string,
@@ -61,7 +61,7 @@ export class LegalDraftsController {
   }
 
   @Post(':id/submit')
-  @Roles(Role.PASANTE, Role.admin)
+  @Roles(Role.PASANTE)
   @ApiOperation({ summary: 'Pasante somete escrito a revisión formal del Docente Supervisor' })
   submitForReview(
     @Param('id') id: string,
@@ -72,7 +72,7 @@ export class LegalDraftsController {
   }
 
   @Post(':id/review')
-  @Roles(Role.DOCENTE_SUPERVISOR, Role.DIRECTOR, Role.admin)
+  @Roles(Role.DOCENTE_SUPERVISOR, Role.DIRECTOR)
   @ApiOperation({ summary: 'Docente Supervisor avala (APROBADO) o rechaza el escrito con observaciones (RF-08)' })
   review(
     @Param('id') id: string,
@@ -84,7 +84,7 @@ export class LegalDraftsController {
   }
 
   @Get('pending-review')
-  @Roles(Role.DOCENTE_SUPERVISOR, Role.DIRECTOR, Role.admin)
+  @Roles(Role.DOCENTE_SUPERVISOR, Role.DIRECTOR)
   @ApiOperation({ summary: 'Tablero docente: listar escritos pendientes de revisión' })
   findPendingReview(@CurrentUser() user: AuthUser) {
     return this.drafts.findPendingReview(user);
@@ -96,7 +96,6 @@ export class LegalDraftsController {
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
     Role.ADMINISTRATIVO,
-    Role.admin,
   )
   @ApiOperation({ summary: 'Listar escritos asociados a un expediente' })
   findByExpediente(@Param('expedienteId') expedienteId: string) {
@@ -109,7 +108,6 @@ export class LegalDraftsController {
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
     Role.ADMINISTRATIVO,
-    Role.admin,
   )
   @ApiOperation({ summary: 'Obtener detalle de un escrito procesal' })
   findOne(@Param('id') id: string) {

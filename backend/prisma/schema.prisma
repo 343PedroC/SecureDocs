@@ -8,22 +8,16 @@ datasource db {
 }
 
 // ==========================================
-// ENUMS DEL NEGOCIO (SRS & MCUN)
+// ENUMS DEL NEGOCIO (MVP CORE - OPCIÓN A)
 // ==========================================
 
 enum Role {
-  // Roles del Consultorio Jurídico (SRS 2.2 / MCUN Actores)
   DIRECTOR
   DOCENTE_SUPERVISOR
   PASANTE
   ADMINISTRATIVO
   CLIENTE
   ADMIN_TI
-
-  // Roles heredados (mantenidos para retrocompatibilidad inmediata)
-  admin
-  user
-  auditor
 }
 
 enum AreaJuridica {
@@ -56,13 +50,6 @@ enum TipoDocumentoIdentidad {
   PASAPORTE
 }
 
-enum EstadoTurno {
-  EN_ESPERA
-  ATENDIENDO
-  FINALIZADO
-  CANCELADO
-}
-
 enum TipoEscrito {
   TUTELA
   DEMANDA
@@ -90,16 +77,6 @@ enum TipoActuacion {
   OTRO
 }
 
-enum Permission {
-  owner
-  read
-}
-
-enum DocumentStatus {
-  active
-  deleted
-}
-
 enum TipoDocumental {
   PODER
   PRUEBA
@@ -111,31 +88,10 @@ enum TipoDocumental {
 }
 
 enum AuditAction {
-  // Acciones de autenticación y usuario
-  USER_REGISTERED
   USER_LOGGED_IN
-  USER_ROLE_CHANGED
-  USER_DISABLED
-  USER_ENABLED
-  PROFILE_UPDATED
-  PASSWORD_CHANGED
-  CONFIDENCIALIDAD_FIRMADA
-  PASANTE_EGRESADO_REVOCADO
-
-  // Acciones sobre archivos y carpetas (existentes)
   DOCUMENT_UPLOADED
   DOCUMENT_DOWNLOADED
   DOCUMENT_ACCESS_DENIED
-  DOCUMENT_SHARED
-  DOCUMENT_UNSHARED
-  DOCUMENT_DELETED
-  DOCUMENT_RESTORED
-  DOCUMENT_VERSION_CREATED
-  DOCUMENT_MOVED
-  FOLDER_CREATED
-  FOLDER_DELETED
-
-  // Nuevas acciones del Consultorio Jurídico (SRS RNF-03)
   EXPEDIENTE_CREADO
   EXPEDIENTE_ASIGNADO
   EXPEDIENTE_REASIGNADO
@@ -150,7 +106,7 @@ enum AuditAction {
 }
 
 // ==========================================
-// MODELOS DE USUARIOS Y GESTIÓN ACADÉMICA
+// MODELO DE USUARIOS (PERSONAL DEL CONSULTORIO)
 // ==========================================
 
 model User {
@@ -158,36 +114,31 @@ model User {
   email                      String         @unique
   passwordHash               String
   name                       String
-  role                       Role           @default(user)
+  role                       Role           @default(PASANTE)
   isActive                   Boolean        @default(true)
   telefono                   String?
   documentoIdentidad         String?
   areaAsignada               AreaJuridica?  // Área temática de práctica o supervisión
-  acuerdoConfidencialidad    Boolean        @default(false) // RN01, RF-14
+  acuerdoConfidencialidad    Boolean        @default(false) // RN01
   fechaFirmaConfidencialidad DateTime?
-  fechaEgreso                DateTime?      // RN03, RF-15 (fecha límite de acceso)
+  fechaEgreso                DateTime?
   maxCasosActivos            Int            @default(5)     // RN06 (control de carga)
   createdAt                  DateTime       @default(now())
   updatedAt                  DateTime       @updatedAt
 
-  // Relaciones documentales existentes
   documents                  Document[]
-  permissions                DocumentPermission[]
   auditLogs                  AuditLog[]
-  folders                    Folder[]
 
-  // Relaciones jurídicas del consultorio
   expedientesComoDocente     Expediente[]         @relation("DocenteExpedientes")
   expedientesComoPasante     Expediente[]         @relation("PasanteExpedientes")
   expedientesCreados         Expediente[]         @relation("CreadorExpedientes")
   escritosElaborados         EscritoProcesal[]    @relation("AutorEscritos")
   escritosRevisados          EscritoProcesal[]    @relation("RevisorEscritos")
   actuacionesRegistradas     ActuacionProcesal[]
-  turnosAtendidos            TurnoAtencion[]
 }
 
 // ==========================================
-// MODELOS DE ATENCIÓN Y ADMISIÓN (CUN-01)
+// MODELO DE ADMISIÓN Y CARACTERIZACIÓN (CUN-01)
 // ==========================================
 
 model Cliente {
@@ -209,50 +160,36 @@ model Cliente {
   createdAt                  DateTime                @default(now())
   updatedAt                  DateTime                @updatedAt
 
-  turnos                     TurnoAtencion[]
   expedientes                Expediente[]
 }
 
-model TurnoAtencion {
-  id             String      @id @default(uuid())
-  numeroTurno    Int         // Secuencial diario (RF-01)
-  fecha          DateTime    @default(now())
-  estado         EstadoTurno @default(EN_ESPERA)
-  clienteId      String
-  cliente        Cliente     @relation(fields: [clienteId], references: [id])
-  atendidoPorId  String?
-  atendidoPor    User?       @relation(fields: [atendidoPorId], references: [id])
-  observaciones  String?
-  createdAt      DateTime    @default(now())
-}
-
 // ==========================================
-// MODELO DE EXPEDIENTES (CUN-02, CUN-03, CUN-07)
+// MODELO DE EXPEDIENTES (CUN-02, CIERRE)
 // ==========================================
 
 model Expediente {
   id                     String              @id @default(uuid())
   radicado               String              @unique // Único e irrepetible, ej: CJ-2026-0001 (RF-04)
-  areaJuridica           AreaJuridica        // RF-03
+  areaJuridica           AreaJuridica
   tipoCaso               String              // Ej: "Acción de Tutela", "Fijación de Alimentos"
   hechos                 String?             @db.Text
   pretensiones           String?             @db.Text
   sensibilidad           NivelSensibilidad   @default(NORMAL) // Si es sensible, solo Docente y Director (RN02)
   estado                 EstadoExpediente    @default(ADMITIDO)
-  
+
   // Detección de conflicto de intereses (RF-06, RN06)
   contraparteNombre      String?
   contraparteDocumento   String?
 
   clienteId              String
   cliente                Cliente             @relation(fields: [clienteId], references: [id])
-  
+
   docenteSupervisorId    String?
   docenteSupervisor      User?               @relation("DocenteExpedientes", fields: [docenteSupervisorId], references: [id])
-  
+
   pasanteId              String?
   pasante                User?               @relation("PasanteExpedientes", fields: [pasanteId], references: [id])
-  
+
   creadoPorId            String?
   creadoPor              User?               @relation("CreadorExpedientes", fields: [creadoPorId], references: [id])
 
@@ -260,11 +197,10 @@ model Expediente {
   fechaAsignacion        DateTime?
   fechaCierre            DateTime?
   motivoCierre           String?
-  
+
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
 
-  // Relaciones operativas
   documentos             Document[]          // Documentos cifrados vinculados al caso
   escritos               EscritoProcesal[]   // Tutelas, demandas y recursos
   actuaciones            ActuacionProcesal[] // Historial y términos procesales
@@ -272,7 +208,7 @@ model Expediente {
 }
 
 // ==========================================
-// ESCRITOS Y SEGUIMIENTO PROCESAL (CUN-04, CUN-05)
+// ESCRITOS Y SEGUIMIENTO PROCESAL (CUN-02)
 // ==========================================
 
 model EscritoProcesal {
@@ -281,133 +217,89 @@ model EscritoProcesal {
   expediente            Expediente     @relation(fields: [expedienteId], references: [id])
   autorId               String
   autor                 User           @relation("AutorEscritos", fields: [autorId], references: [id])
-  
+
   titulo                String
   tipo                  TipoEscrito
   contenido             String         @db.Text
   version               Int            @default(1)
   estado                EstadoEscrito  @default(BORRADOR) // Borrador -> En Revisión -> Aprobado (RF-08)
-  
-  observacionesDocente  String?        @db.Text // Retroalimentación pedagógica (CUN-05)
+
+  observacionesDocente  String?        @db.Text // Retroalimentación pedagógica
   revisadoPorId         String?
   revisadoPor           User?          @relation("RevisorEscritos", fields: [revisadoPorId], references: [id])
-  
+
   fechaEnvioRevision    DateTime?
   fechaAprobacion       DateTime?
-  
+
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 }
 
 model ActuacionProcesal {
-  id                     String         @id @default(uuid())
-  expedienteId           String
-  expediente             Expediente     @relation(fields: [expedienteId], references: [id])
-  registradoPorId        String
-  registradoPor          User           @relation(fields: [registradoPorId], references: [id])
-  
-  tipo                   TipoActuacion
-  descripcion            String         @db.Text
-  fechaActuacion         DateTime       @default(now())
-  
+  id                      String         @id @default(uuid())
+  expedienteId            String
+  expediente              Expediente     @relation(fields: [expedienteId], references: [id])
+  registradoPorId         String
+  registradoPor           User           @relation(fields: [registradoPorId], references: [id])
+
+  tipo                    TipoActuacion
+  descripcion             String         @db.Text
+  fechaActuacion          DateTime       @default(now())
+
   // Alertas tempranas de términos (7, 3 y 1 día antes) (RF-09)
   fechaVencimientoTermino DateTime?
-  terminoCumplido        Boolean        @default(false)
-  
-  documentoSoporteId     String?        // ID de Document opcional asociado
-  
-  createdAt              DateTime       @default(now())
+  terminoCumplido         Boolean        @default(false)
+
+  documentoSoporteId      String?        // ID de Document opcional asociado
+
+  createdAt               DateTime       @default(now())
 }
 
 model SolicitudCierre {
   id                           String     @id @default(uuid())
   expedienteId                 String     @unique
   expediente                   Expediente @relation(fields: [expedienteId], references: [id])
-  
+
   informeFinalPasante          String     @db.Text
   avalDocente                  Boolean    @default(false)
   observacionesDocente         String?    @db.Text
-  
+
   aprobacionDirector           Boolean    @default(false)
   observacionesDirector        String?    @db.Text
   devolucionOriginalesUsuario  Boolean    @default(false) // Ley 594 de 2000 (RF-12)
-  
+
   fechaSolicitud               DateTime   @default(now())
   fechaAprobacion              DateTime?
 }
 
 // ==========================================
-// GESTIÓN DE ARCHIVOS CIFRADOS (EXISTENTE)
+// DOCUMENTOS CIFRADOS DEL EXPEDIENTE (RF-05)
 // ==========================================
 
-model Folder {
-  id        String     @id @default(uuid())
-  name      String
-  ownerId   String
-  parentId  String?
-  createdAt DateTime   @default(now())
-
-  owner     User       @relation(fields: [ownerId], references: [id])
-  parent    Folder?    @relation("FolderChildren", fields: [parentId], references: [id])
-  children  Folder[]   @relation("FolderChildren")
-  documents Document[]
-}
-
 model Document {
-  id                String             @id @default(uuid())
+  id                String          @id @default(uuid())
   ownerId           String
   originalName      String
   mimeType          String
   size              Int
   sha256            String
-  storageKey        String             @unique
+  storageKey        String          @unique
   encryptionIv      String
   encryptionAuthTag String
-  status            DocumentStatus     @default(active)
-  folderId          String?
-  
-  // Asociación opcional al expediente del consultorio (RF-05)
-  expedienteId      String?
-  tipoDocumental    TipoDocumental?    @default(OTRO)
-  
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
 
-  owner             User               @relation(fields: [ownerId], references: [id])
-  folder            Folder?            @relation(fields: [folderId], references: [id])
-  expediente        Expediente?        @relation(fields: [expedienteId], references: [id])
-  permissions       DocumentPermission[]
-  versions          DocumentVersion[]
+  expedienteId      String
+  tipoDocumental    TipoDocumental? @default(OTRO)
+
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  owner             User            @relation(fields: [ownerId], references: [id])
+  expediente        Expediente      @relation(fields: [expedienteId], references: [id])
 }
 
-model DocumentVersion {
-  id                String   @id @default(uuid())
-  documentId        String
-  versionNumber     Int
-  originalName      String
-  mimeType          String
-  size              Int
-  sha256            String
-  storageKey        String   @unique
-  encryptionIv      String
-  encryptionAuthTag String
-  createdAt         DateTime @default(now())
-
-  document          Document @relation(fields: [documentId], references: [id])
-}
-
-model DocumentPermission {
-  id         String     @id @default(uuid())
-  documentId String
-  userId     String
-  permission Permission
-  createdAt  DateTime   @default(now())
-
-  document   Document   @relation(fields: [documentId], references: [id])
-  user       User       @relation(fields: [userId], references: [id])
-
-  @@unique([documentId, userId])
-}
+// ==========================================
+// AUDITORÍA FORENSE INMUTABLE (APPEND-ONLY)
+// ==========================================
 
 model AuditLog {
   id         String      @id @default(uuid())

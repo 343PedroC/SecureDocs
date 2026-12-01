@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class RequestCloseCaseDto {
   @ApiProperty({ example: 'Se adelantó trámite de conciliación logrando acuerdo total...', description: 'Informe final de gestión del pasante' })
@@ -27,5 +27,6 @@ export class ApproveCloseCaseDto {
   observacionesDirector?: string;
 
   @ApiProperty({ example: true, description: 'Constancia de devolución de documentos originales (Ley 594 de 2000)' })
+  @IsBoolean()
   devolucionOriginalesUsuario: boolean;
 }

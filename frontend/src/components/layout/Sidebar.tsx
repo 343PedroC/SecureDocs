@@ -5,25 +5,22 @@ import {
   UserPlus,
   GraduationCap,
   BellRing,
-  FileText,
-  Shield,
-  Users,
   LogOut,
   ShieldCheck,
-  UserCircle,
-  BarChart3,
 } from 'lucide-react'
-import { useAuthStore } from '../../store/auth.store'
+import { useAuthStore, type Role } from '../../store/auth.store'
 
-const navItems = [
+const navItems: {
+  to: string
+  label: string
+  icon: typeof LayoutDashboard
+  roles: Role[]
+}[] = [
   {
     to: '/dashboard',
     label: 'Dashboard',
     icon: LayoutDashboard,
     roles: [
-      'admin',
-      'user',
-      'auditor',
       'DIRECTOR',
       'DOCENTE_SUPERVISOR',
       'PASANTE',
@@ -41,74 +38,25 @@ const navItems = [
       'PASANTE',
       'ADMINISTRATIVO',
       'ADMIN_TI',
-      'admin',
     ],
   },
   {
     to: '/admissions',
-    label: 'Admisión y Turnos',
+    label: 'Admisiones',
     icon: UserPlus,
-    roles: ['ADMINISTRATIVO', 'PASANTE', 'DIRECTOR', 'admin'],
+    roles: ['ADMINISTRATIVO', 'PASANTE', 'DIRECTOR'],
   },
   {
     to: '/supervision',
     label: 'Supervisión Docente',
     icon: GraduationCap,
-    roles: ['DOCENTE_SUPERVISOR', 'DIRECTOR', 'admin'],
+    roles: ['DOCENTE_SUPERVISOR', 'DIRECTOR'],
   },
   {
     to: '/alerts',
     label: 'Alertas de Términos',
     icon: BellRing,
-    roles: ['PASANTE', 'DOCENTE_SUPERVISOR', 'DIRECTOR', 'admin'],
-  },
-  {
-    to: '/documents',
-    label: 'Bóveda Cifrada',
-    icon: FileText,
-    roles: [
-      'admin',
-      'user',
-      'DIRECTOR',
-      'DOCENTE_SUPERVISOR',
-      'PASANTE',
-      'ADMINISTRATIVO',
-      'ADMIN_TI',
-    ],
-  },
-  {
-    to: '/audit',
-    label: 'Auditoría',
-    icon: Shield,
-    roles: ['admin', 'auditor', 'DIRECTOR', 'ADMIN_TI'],
-  },
-  {
-    to: '/audit/reports',
-    label: 'Reportes',
-    icon: BarChart3,
-    roles: ['admin', 'auditor', 'DIRECTOR', 'ADMIN_TI'],
-  },
-  {
-    to: '/users',
-    label: 'Usuarios',
-    icon: Users,
-    roles: ['admin', 'DIRECTOR', 'ADMIN_TI'],
-  },
-  {
-    to: '/profile',
-    label: 'Mi perfil',
-    icon: UserCircle,
-    roles: [
-      'admin',
-      'user',
-      'auditor',
-      'DIRECTOR',
-      'DOCENTE_SUPERVISOR',
-      'PASANTE',
-      'ADMINISTRATIVO',
-      'CLIENTE',
-      'ADMIN_TI',
-    ],
+    roles: ['PASANTE', 'DOCENTE_SUPERVISOR', 'DIRECTOR'],
   },
 ]
 

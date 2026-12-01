@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuthStore } from '../store/auth.store'
@@ -77,13 +77,6 @@ export function Login() {
               Entrar
             </Button>
           </form>
-
-          <p className="mt-4 text-center text-sm text-gray-500">
-            ¿No tienes cuenta?{' '}
-            <Link to="/register" className="text-indigo-600 hover:underline font-medium">
-              Regístrate
-            </Link>
-          </p>
         </div>
       </div>
     </div>

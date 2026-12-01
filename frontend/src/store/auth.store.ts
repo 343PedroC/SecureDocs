@@ -7,9 +7,6 @@ export type Role =
   | 'ADMINISTRATIVO'
   | 'CLIENTE'
   | 'ADMIN_TI'
-  | 'admin'
-  | 'user'
-  | 'auditor'
 
 export interface AuthUser {
   id: string

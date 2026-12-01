@@ -45,7 +45,7 @@ export class CasesController {
   constructor(private cases: CasesService) {}
 
   @Post()
-  @Roles(Role.DIRECTOR, Role.DOCENTE_SUPERVISOR, Role.PASANTE, Role.ADMINISTRATIVO, Role.admin)
+  @Roles(Role.DIRECTOR, Role.DOCENTE_SUPERVISOR, Role.PASANTE, Role.ADMINISTRATIVO)
   @ApiOperation({ summary: 'Apertura y radicación de expediente con radicado único (RF-04, RF-05)' })
   create(
     @Body() dto: CreateCaseDto,
@@ -62,7 +62,6 @@ export class CasesController {
     Role.PASANTE,
     Role.ADMINISTRATIVO,
     Role.ADMIN_TI,
-    Role.admin,
   )
   @ApiOperation({ summary: 'Listar expedientes bajo principio de mínimo privilegio (RF-07)' })
   @ApiQuery({ name: 'area', required: false })
@@ -77,6 +76,13 @@ export class CasesController {
     return this.cases.findAll(user, { area, estado, search });
   }
 
+  @Get('assignable-users')
+  @Roles(Role.DIRECTOR, Role.DOCENTE_SUPERVISOR, Role.ADMINISTRATIVO)
+  @ApiOperation({ summary: 'Listar docentes y pasantes activos disponibles para asignación de casos' })
+  getAssignableUsers() {
+    return this.cases.getAssignableUsers();
+  }
+
   @Get(':id')
   @Roles(
     Role.DIRECTOR,
@@ -84,7 +90,6 @@ export class CasesController {
     Role.PASANTE,
     Role.ADMINISTRATIVO,
     Role.ADMIN_TI,
-    Role.admin,
   )
   @ApiOperation({ summary: 'Obtener detalle completo del expediente (documentos, escritos y actuaciones)' })
   findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
@@ -92,7 +97,7 @@ export class CasesController {
   }
 
   @Patch(':id/assign')
-  @Roles(Role.DIRECTOR, Role.DOCENTE_SUPERVISOR, Role.ADMINISTRATIVO, Role.admin)
+  @Roles(Role.DIRECTOR, Role.DOCENTE_SUPERVISOR, Role.ADMINISTRATIVO)
   @ApiOperation({ summary: 'Asignar o reasignar expediente con validación de conflictos y cargas (RF-06)' })
   assignCase(
     @Param('id') id: string,
@@ -104,7 +109,7 @@ export class CasesController {
   }
 
   @Post(':id/close-request')
-  @Roles(Role.PASANTE, Role.DOCENTE_SUPERVISOR, Role.DIRECTOR, Role.admin)
+  @Roles(Role.PASANTE, Role.DOCENTE_SUPERVISOR, Role.DIRECTOR)
   @ApiOperation({ summary: 'Pasante radica informe final solicitando cierre del expediente (CUN-07)' })
   requestClose(
     @Param('id') id: string,
@@ -116,7 +121,7 @@ export class CasesController {
   }
 
   @Patch(':id/close-endorse')
-  @Roles(Role.DOCENTE_SUPERVISOR, Role.DIRECTOR, Role.admin)
+  @Roles(Role.DOCENTE_SUPERVISOR, Role.DIRECTOR)
   @ApiOperation({ summary: 'Docente Supervisor avala informe final de cierre (CUN-07)' })
   endorseClose(
     @Param('id') id: string,
@@ -127,7 +132,7 @@ export class CasesController {
   }
 
   @Patch(':id/close-approve')
-  @Roles(Role.DIRECTOR, Role.admin)
+  @Roles(Role.DIRECTOR)
   @ApiOperation({ summary: 'Director aprueba cierre definitivo y archiva expediente como inmutable (RN10)' })
   approveClose(
     @Param('id') id: string,

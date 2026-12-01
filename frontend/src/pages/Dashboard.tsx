@@ -7,7 +7,7 @@ import {
   UserPlus,
   ArrowRight,
 } from 'lucide-react'
-import { casesAPI, draftsAPI, proceedingsAPI, admissionsAPI, type Expediente, type AlertaTermino } from '../lib/api'
+import { casesAPI, draftsAPI, proceedingsAPI, type Expediente, type AlertaTermino } from '../lib/api'
 import { useAuthStore } from '../store/auth.store'
 import { Badge } from '../components/ui/Badge'
 
@@ -18,7 +18,6 @@ export function Dashboard() {
   const [cases, setCases] = useState<Expediente[]>([])
   const [pendingDraftsCount, setPendingDraftsCount] = useState(0)
   const [alerts, setAlerts] = useState<AlertaTermino[]>([])
-  const [turnosCount, setTurnosCount] = useState(0)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -32,14 +31,9 @@ export function Dashboard() {
         setCases(casesRes.data)
         setAlerts(alertsRes.data)
 
-        if (user?.role === 'DOCENTE_SUPERVISOR' || user?.role === 'DIRECTOR' || user?.role === 'admin') {
+        if (user?.role === 'DOCENTE_SUPERVISOR' || user?.role === 'DIRECTOR') {
           const draftsRes = await draftsAPI.getPendingReview().catch(() => ({ data: [] }))
           setPendingDraftsCount(draftsRes.data.length)
-        }
-
-        if (user?.role === 'ADMINISTRATIVO' || user?.role === 'DIRECTOR' || user?.role === 'admin') {
-          const turnosRes = await admissionsAPI.getTodayTurnos().catch(() => ({ data: [] }))
-          setTurnosCount(turnosRes.data.length)
         }
       } catch {
         // ignore
@@ -82,7 +76,7 @@ export function Dashboard() {
           </div>
         </Link>
 
-        {(user?.role === 'DOCENTE_SUPERVISOR' || user?.role === 'DIRECTOR' || user?.role === 'admin') && (
+        {(user?.role === 'DOCENTE_SUPERVISOR' || user?.role === 'DIRECTOR') && (
           <Link
             to="/supervision"
             className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm hover:shadow-md transition-shadow"
@@ -114,7 +108,7 @@ export function Dashboard() {
           </div>
         </Link>
 
-        {(user?.role === 'ADMINISTRATIVO' || user?.role === 'DIRECTOR' || user?.role === 'admin') && (
+        {(user?.role === 'ADMINISTRATIVO' || user?.role === 'DIRECTOR' || user?.role === 'PASANTE') && (
           <Link
             to="/admissions"
             className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm hover:shadow-md transition-shadow"
@@ -124,26 +118,9 @@ export function Dashboard() {
             </div>
             <div>
               <p className="text-xs text-gray-500 font-semibold uppercase tracking-wide">
-                Turnos de Hoy
+                Admisiones
               </p>
-              <p className="text-2xl font-bold text-gray-900">{turnosCount}</p>
-            </div>
-          </Link>
-        )}
-
-        {user?.role === 'PASANTE' && (
-          <Link
-            to="/admissions"
-            className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm hover:shadow-md transition-shadow"
-          >
-            <div className="rounded-xl p-3 bg-violet-50 text-violet-600">
-              <UserPlus className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-xs text-gray-500 font-semibold uppercase tracking-wide">
-                Admisión y Turnos
-              </p>
-              <p className="text-sm font-bold text-gray-900">Atención Ciudadana</p>
+              <p className="text-sm font-bold text-gray-900">Atención y Hábeas Data</p>
             </div>
           </Link>
         )}
