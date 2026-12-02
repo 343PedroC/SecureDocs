@@ -87,6 +87,22 @@ async function main() {
     },
   });
 
+  // 5b. Crear Administrador General (acceso operativo completo vía rol DIRECTOR)
+  const adminPasswordHash = await argon2.hash(process.env.SEED_ADMIN_PASSWORD ?? 'Admin2026!');
+  const adminGeneral = await prisma.user.upsert({
+    where: { email: 'admin@consultorio.edu.co' },
+    update: {},
+    create: {
+      email: 'admin@consultorio.edu.co',
+      name: 'Administrador General (SecureDocs)',
+      passwordHash: adminPasswordHash,
+      role: Role.DIRECTOR,
+      documentoIdentidad: '1000000001',
+      acuerdoConfidencialidad: true,
+      fechaFirmaConfidencialidad: new Date(),
+    },
+  });
+
   // 6. Cliente inicial admitido (cumpliendo Ley 2113 y Ley 1581)
   const cliente = await prisma.cliente.upsert({
     where: { numeroDocumento: '1047489632' },
@@ -151,6 +167,7 @@ async function main() {
   console.log(`- Pasante: pasante.juan@consultorio.edu.co`);
   console.log(`- Administrativo: admin.recepcion@consultorio.edu.co`);
   console.log(`- Admin TI: admin.ti@consultorio.edu.co`);
+  console.log(`- Admin General (${adminGeneral.role}): ${adminGeneral.email}`);
   console.log(`- Contraseña por defecto: ${defaultPassword}`);
   console.log(`- Expediente creado: ${expediente.radicado}`);
   console.log(`- Escrito en borrador: ${escrito.titulo}`);
