@@ -61,6 +61,7 @@ export class CasesController {
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
     Role.ADMINISTRATIVO,
+    Role.ADMIN_TI,
   )
   @ApiOperation({ summary: 'Listar expedientes bajo principio de mínimo privilegio (RF-07)' })
   @ApiQuery({ name: 'area', required: false })
@@ -76,7 +77,7 @@ export class CasesController {
   }
 
   @Get('assignable-users')
-  @Roles(Role.DIRECTOR, Role.DOCENTE_SUPERVISOR, Role.ADMINISTRATIVO)
+  @Roles(Role.DIRECTOR, Role.DOCENTE_SUPERVISOR)
   @ApiOperation({ summary: 'Listar docentes y pasantes activos disponibles para asignación de casos' })
   getAssignableUsers() {
     return this.cases.getAssignableUsers();
@@ -88,6 +89,7 @@ export class CasesController {
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
     Role.ADMINISTRATIVO,
+    Role.ADMIN_TI,
   )
   @ApiOperation({ summary: 'Obtener detalle completo del expediente (documentos, escritos y actuaciones)' })
   findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {

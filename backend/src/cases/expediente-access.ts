@@ -31,6 +31,11 @@ export interface AdmissibilityInput {
   esMenorEdad?: boolean | null;
 }
 
+export interface AccessPolicyOptions {
+  allowAdministrativo?: boolean;
+  allowAdminTi?: boolean;
+}
+
 /**
  * Regla RN04 / Ley 2113 de 2021:
  * Determina si el solicitante cumple criterios de admisibilidad gratuita:
@@ -85,19 +90,18 @@ export function hasNameConflict(contraparteNombre: string, pasanteNombre: string
 /**
  * Reglas RN02 / RN03 (Principio de Mínimo Privilegio y Máxima Sensibilidad):
  * - DIRECTOR accede a todos los expedientes.
- * - ADMIN_TI y CLIENTE no acceden al contenido de expedientes ni documentos descifrados.
  * - En MAXIMA_SENSIBILIDAD (NNA o víctimas de violencia): acceso restringido al Director,
- *   al Docente Supervisor asignado y, para gestión operativa asignada, al Pasante titular.
- * - En sensibilidad NORMAL: PASANTE asignado, DOCENTE_SUPERVISOR asignado o del área, y
- *   ADMINISTRATIVO solo cuando allowAdministrativo está habilitado (recepción y custodia).
+ *   al Docente Supervisor asignado y al Pasante titular asignado (decisión #1).
+ * - En sensibilidad NORMAL: PASANTE asignado, DOCENTE_SUPERVISOR asignado o del área,
+ *   ADMINISTRATIVO (lectura/custodia cuando allowAdministrativo) y ADMIN_TI (lectura cuando allowAdminTi).
  */
 export function canAccessExpediente(
   user: AccessActor,
   exp: ExpedienteAccessTarget,
-  options: { allowAdministrativo?: boolean } = {},
+  options: AccessPolicyOptions = {},
 ): boolean {
   if (user.role === Role.DIRECTOR) return true;
-  if (user.role === Role.ADMIN_TI || user.role === Role.CLIENTE) return false;
+  if (user.role === Role.CLIENTE) return false;
 
   if (exp.sensibilidad === NivelSensibilidad.MAXIMA_SENSIBILIDAD) {
     if (user.role === Role.DOCENTE_SUPERVISOR) {
@@ -119,6 +123,8 @@ export function canAccessExpediente(
       );
     case Role.ADMINISTRATIVO:
       return options.allowAdministrativo ?? false;
+    case Role.ADMIN_TI:
+      return options.allowAdminTi ?? false;
     default:
       return false;
   }
@@ -127,7 +133,7 @@ export function canAccessExpediente(
 export function assertCanAccessExpediente(
   user: AccessActor,
   exp: ExpedienteAccessTarget,
-  options: { allowAdministrativo?: boolean; message?: string } = {},
+  options: AccessPolicyOptions & { message?: string } = {},
 ): void {
   if (!canAccessExpediente(user, exp, options)) {
     throw new ForbiddenException(
@@ -141,7 +147,7 @@ export function assertCanAccessExpediente(
 
 export function buildExpedienteVisibilityWhere(
   user: AccessActor,
-  options: { allowAdministrativoNormal?: boolean } = {},
+  options: { allowAdministrativoNormal?: boolean; allowAdminTiNormal?: boolean } = {},
 ): Prisma.ExpedienteWhereInput {
   if (user.role === Role.DIRECTOR) {
     return {};
@@ -162,7 +168,10 @@ export function buildExpedienteVisibilityWhere(
       OR: [{ docenteSupervisorId: user.id }, ...areaCondition],
     };
   }
-  if (user.role === Role.ADMINISTRATIVO && options.allowAdministrativoNormal) {
+  if (
+    (user.role === Role.ADMINISTRATIVO && options.allowAdministrativoNormal) ||
+    (user.role === Role.ADMIN_TI && options.allowAdminTiNormal)
+  ) {
     return {
       sensibilidad: { not: NivelSensibilidad.MAXIMA_SENSIBILIDAD },
     };

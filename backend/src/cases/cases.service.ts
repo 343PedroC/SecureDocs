@@ -304,7 +304,10 @@ export class CasesService {
   async findAll(user: AuthUser, query?: { area?: string; estado?: string; search?: string }) {
     const scope = await this.getUserScope(user);
     const andFilters: Prisma.ExpedienteWhereInput[] = [
-      buildExpedienteVisibilityWhere(scope, { allowAdministrativoNormal: true }),
+      buildExpedienteVisibilityWhere(scope, {
+        allowAdministrativoNormal: true,
+        allowAdminTiNormal: true,
+      }),
     ];
 
     if (query?.area) {
@@ -419,7 +422,8 @@ export class CasesService {
     if (!exp) throw new NotFoundException('Expediente no encontrado');
 
     const scope = await this.getUserScope(user);
-    if (!canAccessExpediente(scope, exp, { allowAdministrativo: true })) {
+    const accessOptions = { allowAdministrativo: true, allowAdminTi: true };
+    if (!canAccessExpediente(scope, exp, accessOptions)) {
       await this.audit.log({
         actorId: user.id,
         action: AuditAction.DOCUMENT_ACCESS_DENIED,
@@ -428,15 +432,7 @@ export class CasesService {
         ipAddress: ip,
         metadata: { sensibilidad: exp.sensibilidad, radicado: exp.radicado },
       });
-      assertCanAccessExpediente(scope, exp, { allowAdministrativo: true });
-    }
-
-    if (user.role === Role.ADMINISTRATIVO) {
-      return {
-        ...exp,
-        escritos: [],
-        actuaciones: [],
-      };
+      assertCanAccessExpediente(scope, exp, accessOptions);
     }
 
     return exp;

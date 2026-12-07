@@ -148,7 +148,7 @@ export class AdmissionsService {
     const expedientesWhere = user
       ? buildExpedienteVisibilityWhere(
           { id: user.id, role: user.role, areaAsignada },
-          { allowAdministrativoNormal: true },
+          { allowAdministrativoNormal: true, allowAdminTiNormal: true },
         )
       : { id: '__NO_ACCESS__' };
 

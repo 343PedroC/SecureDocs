@@ -207,6 +207,27 @@ describe('MVP Business Logic Compliance (SecureDocs)', () => {
     await expect(cases.findOne('exp-sens', docenteCivilUser)).resolves.toMatchObject({
       id: 'exp-sens',
     });
+    await expect(cases.findOne('exp-sens', pasanteAUser)).resolves.toMatchObject({
+      id: 'exp-sens',
+    });
+    await expect(cases.findOne('exp-sens', pasanteBUser)).rejects.toThrow(
+      ForbiddenException,
+    );
+
+    const drafts = new LegalDraftsService(prisma, audit);
+    const proceedings = new ProceedingsService(prisma, audit);
+    const expNormal = {
+      ...expSensible,
+      id: 'exp-norm',
+      sensibilidad: NivelSensibilidad.NORMAL,
+    };
+    prisma.expediente.findUnique.mockResolvedValue(expNormal);
+    prisma.escritoProcesal.findMany.mockResolvedValue([]);
+    prisma.actuacionProcesal.findMany.mockResolvedValue([]);
+    await expect(drafts.findByExpediente('exp-norm', adminRecepUser)).resolves.toEqual([]);
+    await expect(drafts.findByExpediente('exp-norm', adminTiUser)).resolves.toEqual([]);
+    await expect(proceedings.findByExpediente('exp-norm', adminRecepUser)).resolves.toEqual([]);
+    await expect(proceedings.findByExpediente('exp-norm', adminTiUser)).resolves.toEqual([]);
 
     const plain = Buffer.from('prueba confidencial');
     const sha256 = crypto.sha256(plain);

@@ -96,6 +96,8 @@ export class LegalDraftsController {
     Role.DIRECTOR,
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
+    Role.ADMINISTRATIVO,
+    Role.ADMIN_TI,
   )
   @ApiOperation({ summary: 'Listar escritos asociados a un expediente' })
   findByExpediente(
@@ -110,6 +112,8 @@ export class LegalDraftsController {
     Role.DIRECTOR,
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
+    Role.ADMINISTRATIVO,
+    Role.ADMIN_TI,
   )
   @ApiOperation({ summary: 'Obtener detalle de un escrito procesal' })
   findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {

@@ -146,7 +146,10 @@ export class ProceedingsService {
     if (!exp) throw new NotFoundException('Expediente no encontrado');
 
     const scope = await this.getUserScope(user);
-    assertCanAccessExpediente(scope, exp);
+    assertCanAccessExpediente(scope, exp, {
+      allowAdministrativo: true,
+      allowAdminTi: true,
+    });
 
     return this.prisma.actuacionProcesal.findMany({
       where: { expedienteId },

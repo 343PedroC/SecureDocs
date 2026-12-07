@@ -119,7 +119,10 @@ export class LegalDraftsService {
     assertNotArchived(escrito.expediente, 'modificar escritos');
 
     const scope = await this.getUserScope(user);
-    assertCanAccessExpediente(scope, escrito.expediente);
+    assertCanAccessExpediente(scope, escrito.expediente, {
+      allowAdministrativo: true,
+      allowAdminTi: true,
+    });
 
     if (escrito.estado === EstadoEscrito.APROBADO) {
       throw new BadRequestException(
@@ -180,7 +183,10 @@ export class LegalDraftsService {
     assertNotArchived(escrito.expediente, 'enviar escritos a revisión');
 
     const scope = await this.getUserScope(user);
-    assertCanAccessExpediente(scope, escrito.expediente);
+    assertCanAccessExpediente(scope, escrito.expediente, {
+      allowAdministrativo: true,
+      allowAdminTi: true,
+    });
 
     if (user.role === Role.PASANTE && escrito.autorId !== user.id) {
       throw new ForbiddenException('Solo el pasante autor puede enviar este escrito a revisión.');
@@ -310,7 +316,10 @@ export class LegalDraftsService {
     if (!exp) throw new NotFoundException('Expediente no encontrado');
 
     const scope = await this.getUserScope(user);
-    assertCanAccessExpediente(scope, exp);
+    assertCanAccessExpediente(scope, exp, {
+      allowAdministrativo: true,
+      allowAdminTi: true,
+    });
 
     return this.prisma.escritoProcesal.findMany({
       where: { expedienteId },
@@ -366,7 +375,10 @@ export class LegalDraftsService {
     if (!escrito) throw new NotFoundException('Escrito no encontrado');
 
     const scope = await this.getUserScope(user);
-    assertCanAccessExpediente(scope, escrito.expediente);
+    assertCanAccessExpediente(scope, escrito.expediente, {
+      allowAdministrativo: true,
+      allowAdminTi: true,
+    });
 
     return escrito;
   }

@@ -63,6 +63,8 @@ export class ProceedingsController {
     Role.DIRECTOR,
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
+    Role.ADMINISTRATIVO,
+    Role.ADMIN_TI,
   )
   @ApiOperation({ summary: 'Consultar cronología / timeline de actuaciones de un caso' })
   findByExpediente(

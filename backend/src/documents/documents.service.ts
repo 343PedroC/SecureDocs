@@ -113,7 +113,10 @@ export class DocumentsService {
 
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     const hasAccess = user
-      ? canAccessExpediente(user, document.expediente, { allowAdministrativo: true })
+      ? canAccessExpediente(user, document.expediente, {
+          allowAdministrativo: true,
+          allowAdminTi: true,
+        })
       : false;
 
     if (!hasAccess) {

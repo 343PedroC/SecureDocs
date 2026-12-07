@@ -125,6 +125,7 @@ export class DocumentsController {
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
     Role.ADMINISTRATIVO,
+    Role.ADMIN_TI,
   )
   @ApiOperation({
     summary: 'Descargar documento descifrado (valida permisos sobre el expediente)',
