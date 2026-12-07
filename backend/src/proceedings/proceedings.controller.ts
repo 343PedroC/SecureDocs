@@ -52,7 +52,6 @@ export class ProceedingsController {
     Role.DIRECTOR,
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
-    Role.ADMINISTRATIVO,
   )
   @ApiOperation({ summary: 'Motor de alertas tempranas por vencimiento de términos (7, 3 y 1 día)' })
   getAlerts(@CurrentUser() user: AuthUser) {
@@ -64,17 +63,23 @@ export class ProceedingsController {
     Role.DIRECTOR,
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
-    Role.ADMINISTRATIVO,
   )
   @ApiOperation({ summary: 'Consultar cronología / timeline de actuaciones de un caso' })
-  findByExpediente(@Param('expedienteId') expedienteId: string) {
-    return this.proceedings.findByExpediente(expedienteId);
+  findByExpediente(
+    @Param('expedienteId') expedienteId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.proceedings.findByExpediente(expedienteId, user);
   }
 
   @Patch(':id/complete')
   @Roles(Role.PASANTE, Role.DOCENTE_SUPERVISOR, Role.DIRECTOR)
   @ApiOperation({ summary: 'Marcar término procesal como cumplido' })
-  completeTerm(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.proceedings.completeTerm(id, user);
+  completeTerm(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.proceedings.completeTerm(id, user, req.ip);
   }
 }

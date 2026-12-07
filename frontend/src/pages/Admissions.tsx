@@ -28,8 +28,8 @@ export function Admissions() {
     email: '',
     direccion: '',
     estrato: 1,
-    grupoSisben: 'A2',
-    declaracionIndefension: true,
+    grupoSisben: '',
+    declaracionIndefension: false,
     esVictimaViolencia: false,
     esMenorEdad: false,
     consentimientoHabeasData: false,
@@ -67,7 +67,14 @@ export function Admissions() {
   }
 
   const liveScore = calculateLiveVulnerability()
-  const esAdmisible = formData.estrato <= 3 || formData.declaracionIndefension || formData.esVictimaViolencia
+  const sisbenLetra = formData.grupoSisben.trim().toUpperCase().charAt(0)
+  const esAdmisible =
+    formData.estrato <= 3 ||
+    sisbenLetra === 'A' ||
+    sisbenLetra === 'B' ||
+    formData.declaracionIndefension ||
+    formData.esVictimaViolencia ||
+    formData.esMenorEdad
 
   const loadClients = async (query = '') => {
     try {

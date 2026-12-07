@@ -61,7 +61,6 @@ export class CasesController {
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
     Role.ADMINISTRATIVO,
-    Role.ADMIN_TI,
   )
   @ApiOperation({ summary: 'Listar expedientes bajo principio de mínimo privilegio (RF-07)' })
   @ApiQuery({ name: 'area', required: false })
@@ -89,7 +88,6 @@ export class CasesController {
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
     Role.ADMINISTRATIVO,
-    Role.ADMIN_TI,
   )
   @ApiOperation({ summary: 'Obtener detalle completo del expediente (documentos, escritos y actuaciones)' })
   findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
@@ -97,7 +95,7 @@ export class CasesController {
   }
 
   @Patch(':id/assign')
-  @Roles(Role.DIRECTOR, Role.DOCENTE_SUPERVISOR, Role.ADMINISTRATIVO)
+  @Roles(Role.DIRECTOR, Role.DOCENTE_SUPERVISOR)
   @ApiOperation({ summary: 'Asignar o reasignar expediente con validación de conflictos y cargas (RF-06)' })
   assignCase(
     @Param('id') id: string,
@@ -127,8 +125,9 @@ export class CasesController {
     @Param('id') id: string,
     @Body() dto: EndorseCloseCaseDto,
     @CurrentUser() user: AuthUser,
+    @Req() req: Request,
   ) {
-    return this.cases.endorseClose(id, dto, user);
+    return this.cases.endorseClose(id, dto, user, req.ip);
   }
 
   @Patch(':id/close-approve')

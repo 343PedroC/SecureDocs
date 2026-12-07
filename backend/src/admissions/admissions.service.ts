@@ -4,9 +4,21 @@ import {
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
+import { AreaJuridica, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateClienteDto } from './dto/create-cliente.dto';
+import {
+  buildExpedienteVisibilityWhere,
+  esClienteAdmisible,
+} from '../cases/expediente-access';
+
+interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+}
 
 @Injectable()
 export class AdmissionsService {
@@ -71,45 +83,80 @@ export class AdmissionsService {
       },
     });
 
+    const esAdmisible = esClienteAdmisible(dto);
+
     return {
       cliente,
-      esAdmisible:
-        dto.estrato <= 3 || dto.declaracionIndefension || dto.esVictimaViolencia,
-      mensaje:
-        dto.estrato <= 3 || dto.declaracionIndefension || dto.esVictimaViolencia
-          ? 'Usuario admisible para el Consultorio Jurídico (Ley 2113 de 2021)'
-          : 'Usuario no cumple criterios de vulnerabilidad económica. Remitir a Defensoría o consultorio privado.',
+      esAdmisible,
+      mensaje: esAdmisible
+        ? 'Usuario admisible para el Consultorio Jurídico (Ley 2113 de 2021)'
+        : 'Usuario no cumple criterios de vulnerabilidad económica. Remitir a Defensoría o consultorio privado.',
     };
   }
 
   /**
-   * Busca clientes por cédula o nombre
+   * Busca clientes por cédula o nombre (restringiendo expedientes visibles según RN02/RN03)
    */
-  async searchClients(query: string) {
-    if (!query || query.trim().length === 0) {
+  async searchClients(query: string, user?: AuthUser) {
+    const trimmed = query?.trim();
+    const where = trimmed
+      ? {
+          OR: [
+            { numeroDocumento: { contains: trimmed, mode: 'insensitive' as const } },
+            { nombreCompleto: { contains: trimmed, mode: 'insensitive' as const } },
+          ],
+        }
+      : undefined;
+
+    if (user?.role === Role.PASANTE) {
       return this.prisma.cliente.findMany({
+        where,
+        select: {
+          id: true,
+          tipoDocumento: true,
+          numeroDocumento: true,
+          nombreCompleto: true,
+          estrato: true,
+          grupoSisben: true,
+          declaracionIndefension: true,
+          indiceVulnerabilidad: true,
+          consentimientoHabeasData: true,
+          createdAt: true,
+        },
         take: 20,
         orderBy: { createdAt: 'desc' },
       });
     }
 
     return this.prisma.cliente.findMany({
-      where: {
-        OR: [
-          { numeroDocumento: { contains: query.trim(), mode: 'insensitive' } },
-          { nombreCompleto: { contains: query.trim(), mode: 'insensitive' } },
-        ],
-      },
+      where,
       take: 20,
       orderBy: { createdAt: 'desc' },
     });
   }
 
-  async getClientById(id: string) {
+  async getClientById(id: string, user?: AuthUser) {
+    let areaAsignada: AreaJuridica | null = null;
+    if (user?.role === Role.DOCENTE_SUPERVISOR) {
+      const me = await this.prisma.user.findUnique({
+        where: { id: user.id },
+        select: { areaAsignada: true },
+      });
+      areaAsignada = me?.areaAsignada ?? null;
+    }
+
+    const expedientesWhere = user
+      ? buildExpedienteVisibilityWhere(
+          { id: user.id, role: user.role, areaAsignada },
+          { allowAdministrativoNormal: true },
+        )
+      : { id: '__NO_ACCESS__' };
+
     const cliente = await this.prisma.cliente.findUnique({
       where: { id },
       include: {
         expedientes: {
+          where: expedientesWhere,
           select: {
             id: true,
             radicado: true,

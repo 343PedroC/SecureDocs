@@ -9,6 +9,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { LoginDto } from './dto/login.dto';
 
+// Hash Argon2id sintético para igualar tiempos ante correos inexistentes
+const DUMMY_ARGON2_HASH =
+  '$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNlY3VyZWRvY3M$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -22,11 +26,20 @@ export class AuthService {
       where: { email: dto.email },
     });
 
-    if (!user) throw new UnauthorizedException('Credenciales incorrectas');
+    if (!user) {
+      await argon2.verify(DUMMY_ARGON2_HASH, dto.password).catch(() => false);
+      throw new UnauthorizedException('Credenciales incorrectas');
+    }
 
     if (!user.isActive) {
       throw new ForbiddenException(
         'Tu cuenta ha sido desactivada. Contacta con el administrador.',
+      );
+    }
+
+    if (user.fechaEgreso && user.fechaEgreso <= new Date()) {
+      throw new ForbiddenException(
+        'Tu vinculación al Consultorio Jurídico ha finalizado (RN03).',
       );
     }
 

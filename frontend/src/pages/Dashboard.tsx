@@ -205,7 +205,7 @@ export function Dashboard() {
                       ? 'bg-rose-100 text-rose-700'
                       : 'bg-amber-100 text-amber-800'
                   }`}>
-                    {al.diasRestantes <= 0 ? '¡Vencido!' : `${al.diasRestantes}d`}
+                    {al.nivelAlerta === 'VENCIDO' ? '¡Vencido!' : `${al.diasRestantes}d`}
                   </span>
                 </div>
               ))}

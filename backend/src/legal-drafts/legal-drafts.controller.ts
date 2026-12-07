@@ -56,8 +56,9 @@ export class LegalDraftsController {
     @Param('id') id: string,
     @Body() dto: UpdateEscritoDto,
     @CurrentUser() user: AuthUser,
+    @Req() req: Request,
   ) {
-    return this.drafts.update(id, dto, user);
+    return this.drafts.update(id, dto, user, req.ip);
   }
 
   @Post(':id/submit')
@@ -95,11 +96,13 @@ export class LegalDraftsController {
     Role.DIRECTOR,
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
-    Role.ADMINISTRATIVO,
   )
   @ApiOperation({ summary: 'Listar escritos asociados a un expediente' })
-  findByExpediente(@Param('expedienteId') expedienteId: string) {
-    return this.drafts.findByExpediente(expedienteId);
+  findByExpediente(
+    @Param('expedienteId') expedienteId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.drafts.findByExpediente(expedienteId, user);
   }
 
   @Get(':id')
@@ -107,10 +110,9 @@ export class LegalDraftsController {
     Role.DIRECTOR,
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
-    Role.ADMINISTRATIVO,
   )
   @ApiOperation({ summary: 'Obtener detalle de un escrito procesal' })
-  findOne(@Param('id') id: string) {
-    return this.drafts.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.drafts.findOne(id, user);
   }
 }

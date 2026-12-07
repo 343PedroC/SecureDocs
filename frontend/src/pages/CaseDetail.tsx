@@ -50,8 +50,9 @@ export function CaseDetail() {
   const [tipoDocumental, setTipoDocumental] = useState<TipoDocumental>('PRUEBA')
   const [uploading, setUploading] = useState(false)
 
-  // Redacción de escrito
+  // Redacción / edición de escrito
   const [draftModalOpen, setDraftModalOpen] = useState(false)
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null)
   const [newDraft, setNewDraft] = useState({
     titulo: '',
     tipo: 'TUTELA' as TipoEscrito,
@@ -88,6 +89,9 @@ export function CaseDetail() {
     informeFinal: '',
     motivo: 'Sentencia favorable',
   })
+  const [endorseNotes, setEndorseNotes] = useState('')
+  const [directorNotes, setDirectorNotes] = useState('')
+  const [devolucionOriginales, setDevolucionOriginales] = useState(false)
   const [closing, setClosing] = useState(false)
 
   const loadCase = async () => {
@@ -163,18 +167,27 @@ export function CaseDetail() {
     if (!id) return
     try {
       setSavingDraft(true)
-      await draftsAPI.createDraft({
-        expedienteId: id,
-        titulo: newDraft.titulo,
-        tipo: newDraft.tipo,
-        contenido: newDraft.contenido,
-      })
+      if (editingDraftId) {
+        await draftsAPI.updateDraft(editingDraftId, {
+          titulo: newDraft.titulo,
+          contenido: newDraft.contenido,
+        })
+        setSuccessMsg('Escrito procesal actualizado en estado BORRADOR.')
+      } else {
+        await draftsAPI.createDraft({
+          expedienteId: id,
+          titulo: newDraft.titulo,
+          tipo: newDraft.tipo,
+          contenido: newDraft.contenido,
+        })
+        setSuccessMsg('Escrito procesal creado en estado BORRADOR.')
+      }
       setDraftModalOpen(false)
+      setEditingDraftId(null)
       setNewDraft({ titulo: '', tipo: 'TUTELA', contenido: '' })
-      setSuccessMsg('Escrito procesal creado en estado BORRADOR.')
       loadCase()
     } catch (err: any) {
-      setErrorMsg(err.response?.data?.message || 'Error al crear escrito')
+      setErrorMsg(err.response?.data?.message || 'Error al guardar escrito')
     } finally {
       setSavingDraft(false)
     }
@@ -286,25 +299,36 @@ export function CaseDetail() {
   const handleEndorseClose = async () => {
     if (!id) return
     try {
-      await casesAPI.endorseClose(id, { observacionesDocente: 'Avalado por Docente Supervisor' })
+      setErrorMsg(null)
+      await casesAPI.endorseClose(id, {
+        observacionesDocente: endorseNotes.trim() || undefined,
+      })
+      setEndorseNotes('')
       setSuccessMsg('Informe de cierre avalado. En espera de aprobación final del Director.')
       loadCase()
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error al avalar')
+      setErrorMsg(err.response?.data?.message || 'Error al avalar cierre')
     }
   }
 
   const handleApproveClose = async () => {
     if (!id) return
+    if (!devolucionOriginales) {
+      setErrorMsg('Debe confirmar la devolución de documentos originales al usuario (Ley 594 de 2000).')
+      return
+    }
     try {
+      setErrorMsg(null)
       await casesAPI.approveClose(id, {
-        observacionesDirector: 'Cierre aprobado por Dirección. Expediente archivado e inmutable.',
-        devolucionOriginalesUsuario: true,
+        observacionesDirector: directorNotes.trim() || undefined,
+        devolucionOriginalesUsuario: devolucionOriginales,
       })
+      setDirectorNotes('')
+      setDevolucionOriginales(false)
       setSuccessMsg('Expediente ARCHIVADO de forma definitiva e inmutable (Ley 594 de 2000).')
       loadCase()
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error al aprobar cierre')
+      setErrorMsg(err.response?.data?.message || 'Error al aprobar cierre')
     }
   }
 
@@ -327,6 +351,10 @@ export function CaseDetail() {
   const isArchived = expediente.estado === 'ARCHIVADO'
   const isDocenteOrDirector = user?.role === 'DOCENTE_SUPERVISOR' || user?.role === 'DIRECTOR'
   const isDirector = user?.role === 'DIRECTOR'
+  const canRequestClose =
+    !isArchived &&
+    expediente.estado !== 'PENDIENTE_CIERRE' &&
+    (isDocenteOrDirector || (user?.role === 'PASANTE' && expediente.pasanteId === user.id))
 
   return (
     <div className="space-y-6">
@@ -385,7 +413,7 @@ export function CaseDetail() {
               </Button>
             )}
 
-            {!isArchived && expediente.estado !== 'PENDIENTE_CIERRE' && (
+            {canRequestClose && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -504,18 +532,46 @@ export function CaseDetail() {
                   <p>{expediente.solicitudCierre.informeFinalPasante}</p>
                 </div>
 
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="space-y-3 pt-1">
                   {!expediente.solicitudCierre.avalDocente && isDocenteOrDirector && (
-                    <Button size="sm" onClick={handleEndorseClose} className="bg-amber-600 hover:bg-amber-700 text-white">
-                      <CheckCircle className="h-4 w-4 mr-1.5" />
-                      Avalar Informe Docente
-                    </Button>
+                    <div className="space-y-2">
+                      <Input
+                        placeholder="Observaciones del Docente Supervisor sobre el cierre (opcional)"
+                        value={endorseNotes}
+                        onChange={(e) => setEndorseNotes(e.target.value)}
+                      />
+                      <Button size="sm" onClick={handleEndorseClose} className="bg-amber-600 hover:bg-amber-700 text-white">
+                        <CheckCircle className="h-4 w-4 mr-1.5" />
+                        Avalar Informe Docente
+                      </Button>
+                    </div>
                   )}
                   {expediente.solicitudCierre.avalDocente && !expediente.solicitudCierre.aprobacionDirector && isDirector && (
-                    <Button size="sm" onClick={handleApproveClose} className="bg-emerald-600 hover:bg-emerald-700 text-white">
-                      <Award className="h-4 w-4 mr-1.5" />
-                      Aprobar Cierre y Archivar Inmutable
-                    </Button>
+                    <div className="space-y-2 border-t border-amber-200/70 pt-2">
+                      <label className="flex items-center gap-2 text-xs font-semibold text-amber-950 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={devolucionOriginales}
+                          onChange={(e) => setDevolucionOriginales(e.target.checked)}
+                          className="rounded border-amber-400 text-emerald-600 focus:ring-emerald-500 h-4 w-4"
+                        />
+                        Confirmo la devolución de documentos originales al usuario (Ley 594 de 2000) *
+                      </label>
+                      <Input
+                        placeholder="Resolución / observaciones de Dirección (opcional)"
+                        value={directorNotes}
+                        onChange={(e) => setDirectorNotes(e.target.value)}
+                      />
+                      <Button
+                        size="sm"
+                        disabled={!devolucionOriginales}
+                        onClick={handleApproveClose}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <Award className="h-4 w-4 mr-1.5" />
+                        Aprobar Cierre y Archivar Inmutable
+                      </Button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -657,7 +713,13 @@ export function CaseDetail() {
             </div>
 
             {!isArchived && (
-              <Button onClick={() => setDraftModalOpen(true)}>
+              <Button
+                onClick={() => {
+                  setEditingDraftId(null)
+                  setNewDraft({ titulo: '', tipo: 'TUTELA', contenido: '' })
+                  setDraftModalOpen(true)
+                }}
+              >
                 <FileText className="h-4 w-4 mr-1.5" />
                 Redactar Escrito
               </Button>
@@ -715,11 +777,30 @@ export function CaseDetail() {
 
                   {/* Botones de acción */}
                   <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-gray-100">
-                    {esc.estado === 'BORRADOR' && (
-                      <Button size="sm" onClick={() => handleSubmitForReview(esc.id)}>
-                        <Send className="h-3.5 w-3.5 mr-1.5" />
-                        Enviar a Revisión Docente
-                      </Button>
+                    {(esc.estado === 'BORRADOR' || esc.estado === 'RECHAZADO') && !isArchived && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setEditingDraftId(esc.id)
+                            setNewDraft({
+                              titulo: esc.titulo,
+                              tipo: esc.tipo,
+                              contenido: esc.contenido,
+                            })
+                            setDraftModalOpen(true)
+                          }}
+                        >
+                          Editar / Corregir
+                        </Button>
+                        {user?.role === 'PASANTE' && esc.autorId === user.id && (
+                          <Button size="sm" onClick={() => handleSubmitForReview(esc.id)}>
+                            <Send className="h-3.5 w-3.5 mr-1.5" />
+                            Enviar a Revisión Docente
+                          </Button>
+                        )}
+                      </>
                     )}
 
                     {esc.estado === 'EN_REVISION' && isDocenteOrDirector && (
@@ -814,8 +895,18 @@ export function CaseDetail() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-base font-bold text-gray-900">Redactar Escrito Procesal (Borrador)</h3>
-              <button onClick={() => setDraftModalOpen(false)} className="text-gray-400 hover:text-gray-600">&times;</button>
+              <h3 className="text-base font-bold text-gray-900">
+                {editingDraftId ? 'Corregir Escrito Procesal' : 'Redactar Escrito Procesal (Borrador)'}
+              </h3>
+              <button
+                onClick={() => {
+                  setDraftModalOpen(false)
+                  setEditingDraftId(null)
+                }}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                &times;
+              </button>
             </div>
 
             <form onSubmit={handleCreateDraft} className="space-y-4">
@@ -832,9 +923,10 @@ export function CaseDetail() {
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">Tipo de Escrito</label>
                   <select
+                    disabled={Boolean(editingDraftId)}
                     value={newDraft.tipo}
                     onChange={(e) => setNewDraft({ ...newDraft, tipo: e.target.value as TipoEscrito })}
-                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none"
+                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none disabled:bg-gray-100"
                   >
                     <option value="TUTELA">Acción de Tutela</option>
                     <option value="DEMANDA">Demanda Ordinaria</option>

@@ -47,7 +47,7 @@ export class DocumentsController {
     private config: ConfigService,
   ) {
     this.maxFileSize =
-      Number(this.config.get('MAX_FILE_SIZE_MB') ?? 100) * 1024 * 1024;
+      Number(this.config.get('MAX_FILE_SIZE_MB') ?? 50) * 1024 * 1024;
   }
 
   @Post()
@@ -91,6 +91,25 @@ export class DocumentsController {
         `El archivo supera el tamaño máximo permitido (${this.maxFileSize / 1024 / 1024} MB)`,
       );
     }
+    const allowedMimeTypes = new Set([
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ]);
+    if (!allowedMimeTypes.has(file.mimetype)) {
+      throw new BadRequestException(
+        'Formato de archivo no permitido. Solo se aceptan PDF, JPG, PNG o DOCX (CUS-04).',
+      );
+    }
+    if (
+      tipoDocumental !== undefined &&
+      !Object.values(TipoDocumental).includes(tipoDocumental)
+    ) {
+      throw new BadRequestException(
+        `Tipo documental inválido: ${tipoDocumental}.`,
+      );
+    }
     return this.documents.upload(
       file,
       user.id,
@@ -106,7 +125,6 @@ export class DocumentsController {
     Role.DOCENTE_SUPERVISOR,
     Role.PASANTE,
     Role.ADMINISTRATIVO,
-    Role.ADMIN_TI,
   )
   @ApiOperation({
     summary: 'Descargar documento descifrado (valida permisos sobre el expediente)',

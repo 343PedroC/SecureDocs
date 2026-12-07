@@ -3,11 +3,11 @@ import {
   ForbiddenException,
   NotFoundException,
   BadRequestException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import {
   AuditAction,
-  EstadoExpediente,
   Role,
   TipoDocumental,
 } from '@prisma/client';
@@ -15,6 +15,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CryptoService } from '../crypto/crypto.service';
 import { StorageService } from '../storage/storage.service';
 import { AuditService } from '../audit/audit.service';
+import {
+  assertCanAccessExpediente,
+  assertNotArchived,
+  canAccessExpediente,
+} from '../cases/expediente-access';
 
 @Injectable()
 export class DocumentsService {
@@ -37,18 +42,17 @@ export class DocumentsService {
     });
     if (!exp) throw new NotFoundException('Expediente no encontrado');
 
-    if (exp.estado === EstadoExpediente.ARCHIVADO) {
-      throw new BadRequestException(
-        'No se pueden cargar documentos en un expediente archivado.',
-      );
-    }
+    assertNotArchived(exp, 'cargar documentos');
 
     const actor = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (actor?.role === Role.PASANTE && exp.pasanteId !== userId) {
+    if (!actor) throw new ForbiddenException('Usuario no encontrado');
+
+    if (actor.role === Role.PASANTE && exp.pasanteId !== userId) {
       throw new ForbiddenException(
         'Solo el pasante asignado puede cargar documentos en este expediente.',
       );
     }
+    assertCanAccessExpediente(actor, exp, { allowAdministrativo: true });
 
     const fileBuffer = file.buffer;
     const sha256 = this.crypto.sha256(fileBuffer);
@@ -108,15 +112,9 @@ export class DocumentsService {
     }
 
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    const hasAccess = Boolean(
-      user?.role === Role.DIRECTOR ||
-        user?.role === Role.ADMIN_TI ||
-        user?.role === Role.ADMINISTRATIVO ||
-        document.expediente.pasanteId === userId ||
-        document.expediente.docenteSupervisorId === userId ||
-        (user?.role === Role.DOCENTE_SUPERVISOR &&
-          user.areaAsignada === document.expediente.areaJuridica),
-    );
+    const hasAccess = user
+      ? canAccessExpediente(user, document.expediente, { allowAdministrativo: true })
+      : false;
 
     if (!hasAccess) {
       await this.audit.log({
@@ -125,9 +123,15 @@ export class DocumentsService {
         entityType: 'Document',
         entityId: documentId,
         ipAddress: ip,
+        metadata: {
+          expedienteId: document.expedienteId,
+          sensibilidad: document.expediente.sensibilidad,
+        },
       });
       throw new ForbiddenException(
-        'No tienes permiso para acceder a este documento',
+        document.expediente.sensibilidad === 'MAXIMA_SENSIBILIDAD'
+          ? 'Acceso denegado: documento perteneciente a un expediente de Máxima Sensibilidad (RN02).'
+          : 'No tienes permiso para acceder a este documento (RN03).',
       );
     }
 
@@ -137,6 +141,13 @@ export class DocumentsService {
       document.encryptionIv,
       document.encryptionAuthTag,
     );
+
+    const computedHash = this.crypto.sha256(decrypted);
+    if (computedHash !== document.sha256) {
+      throw new InternalServerErrorException(
+        'Error de integridad criptográfica (SHA-256) al verificar el documento.',
+      );
+    }
 
     await this.audit.log({
       actorId: userId,
